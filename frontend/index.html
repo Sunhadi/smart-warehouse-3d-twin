@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS WMS — Smart Warehouse 3D Digital Twin</title>
+  <style>
+    :root {
+      --bg: #e8eef5;
+      --card: rgba(255, 255, 255, 0.9);
+      --border: rgba(148, 163, 184, 0.35);
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --indigo: #4f46e5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); overflow: hidden; height: 100vh; width: 100vw; }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; height: 56px; z-index: 30;
+      background: var(--card); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 14px;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff; font-weight: 800; font-size: 14px;
+      display: grid; place-items: center;
+    }
+    .brand-title { font-weight: 800; font-size: 14px; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-tabs { display: flex; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .nav-tab {
+      border: none; background: transparent; padding: 7px 14px; border-radius: 7px;
+      font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; transition: 0.15s;
+    }
+    .nav-tab.active { background: #fff; color: var(--primary); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08); }
+
+    .top-kpis { display: flex; align-items: center; gap: 14px; }
+    .kpi-pill { text-align: right; }
+    .kpi-pill span { display: block; font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-pill strong { font-size: 14px; font-weight: 800; color: var(--text); }
+
+    .conn-badge {
+      font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 99px;
+      background: #ecfdf5; color: var(--emerald); border: 1px solid #a7f3d0;
+    }
+
+    /* Views */
+    .view { position: fixed; inset: 0; display: none; }
+    .view.active { display: block; }
+    #canvas-container { width: 100%; height: 100%; }
+
+    /* HUD Cards on 3D View */
+    .hud-left {
+      position: fixed; top: 80px; left: 12px; width: 270px; z-index: 20;
+      display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 94px); overflow-y: auto;
+    }
+    .hud-right {
+      position: fixed; top: 80px; right: 12px; width: 285px; z-index: 20;
+      display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 94px); overflow-y: auto;
+    }
+    .hud-card {
+      background: var(--card); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+    .hud-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+      color: var(--muted); margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .btn {
+      width: 100%; padding: 8px 11px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; text-align: left; display: flex; justify-content: space-between; align-items: center;
+    }
+    .btn:hover { background: #f8fafc; border-color: #94a3b8; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-emerald { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+    .btn-emerald:hover { background: #d1fae5; }
+    .btn-amber { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
+    .btn-amber:hover { background: #fef3c7; }
+    .btn-rose { background: #fff1f2; color: #9f1239; border-color: #fda4af; }
+
+    .btn-stack { display: flex; flex-direction: column; gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    .chip-btn {
+      padding: 6px 8px; font-size: 11px; font-weight: 700; border-radius: 7px;
+      border: 1px solid #cbd5e1; background: #fff; cursor: pointer; text-align: center;
+    }
+    .chip-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 600; padding: 4px 0;
+    }
+
+    .stat-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px;
+    }
+    .stat-box span { font-size: 10px; color: var(--muted); display: block; }
+    .stat-box strong { font-size: 13px; font-weight: 800; }
+
+    .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto; }
+    .log-item {
+      font-size: 11px; background: #f8fafc; border: 1px solid #e2e8f0;
+      border-radius: 8px; padding: 7px 9px; line-height: 1.35;
+    }
+    .log-tag {
+      font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      background: #e0f2fe; color: #0369a1; margin-right: 4px;
+    }
+
+    /* Fullscreen Secondary Views (Andon & Admin) */
+    .panel-page {
+      padding: 82px 18px 20px; height: 100vh; overflow-y: auto;
+      background: linear-gradient(180deg, #e8eef5 0%, #f1f5f9 100%);
+    }
+    .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .cards-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+
+    .big-num { font-size: 28px; font-weight: 800; margin-top: 4px; }
+    .progress-bar { height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: var(--emerald); transition: width 0.3s; }
+
+    .zone-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .zone-card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .tower-lights { display: flex; flex-direction: column; gap: 4px; background: #1e293b; padding: 5px; border-radius: 6px; }
+    .lamp { width: 10px; height: 10px; border-radius: 50%; opacity: 0.25; }
+    .lamp.on { opacity: 1; box-shadow: 0 0 8px currentColor; }
+    .lamp.red { background: #ef4444; color: #ef4444; }
+    .lamp.amber { background: #f59e0b; color: #f59e0b; }
+    .lamp.green { background: #10b981; color: #10b981; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #f8fafc; }
+    .badge { padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+    .badge-fast { background: #e0f2fe; color: #0369a1; }
+    .badge-slow { background: #eef2ff; color: #4338ca; }
+    .badge-ok { background: #dcfce7; color: #15803d; }
+    .badge-warn { background: #fef3c7; color: #b45309; }
+
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
+    .field label { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .field input, .field select {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 12px; background: #fff;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.167.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.167.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">NX</div>
+      <div>
+        <div class="brand-title">NEXUS WMS — SMART WAREHOUSE TWIN</div>
+        <div class="brand-sub">1:1 Industrial Scale • DWS & UHF RFID • Chaotic G2P Fulfillment</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-view="view-3d">3D Digital Twin</button>
+      <button class="nav-tab" data-view="view-andon">Andon Monitor (OEE)</button>
+      <button class="nav-tab" data-view="view-admin">WMS Admin Console</button>
+    </nav>
+
+    <div class="top-kpis">
+      <div class="kpi-pill"><span>Queue</span><strong id="kpi-queue">0</strong></div>
+      <div class="kpi-pill"><span>Completed</span><strong id="kpi-completed">0</strong></div>
+      <div class="kpi-pill"><span>AMR Util</span><strong id="kpi-util">0%</strong></div>
+      <div class="conn-badge" id="mode-badge">● STANDALONE ENGINE</div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: 3D DIGITAL TWIN -->
+  <section id="view-3d" class="view active">
+    <div id="canvas-container"></div>
+
+    <aside class="hud-left">
+      <div class="hud-card">
+        <div class="hud-title"><span>WMS Operations</span><span id="total-stock-badge">Stock: 0</span></div>
+        <div class="btn-stack">
+          <button class="btn btn-emerald" id="btn-inbound"><span>+ Inbound Pallet (RFID Scan)</span><span>DWS→RFID</span></button>
+          <button class="btn btn-primary" id="btn-order"><span>+ Create Outbound Order</span><span>G2P</span></button>
+          <button class="btn btn-amber" id="btn-burst"><span>⚡ Flash Sale Burst (15 Orders)</span><span>WAVE</span></button>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Simulation Speed</span><span id="speed-label">1x</span></div>
+        <div class="grid-4">
+          <button class="chip-btn" data-speed="0">Pause</button>
+          <button class="chip-btn active" data-speed="1">1x</button>
+          <button class="chip-btn" data-speed="2">2x</button>
+          <button class="chip-btn" data-speed="5">5x</button>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Camera Presets</span></div>
+        <div class="grid-2">
+          <button class="chip-btn active" data-cam="iso">Isometric</button>
+          <button class="chip-btn" data-cam="top">Top-Down</button>
+          <button class="chip-btn" data-cam="inbound">Inbound & RFID</button>
+          <button class="chip-btn" data-cam="outbound">G2P & Wrapper</button>
+        </div>
+        <button class="btn" id="btn-follow-amr" style="margin-top:6px; justify-content:center;">Follow Selected AMR</button>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Spatial Overlays</span></div>
+        <label class="toggle-row">
+          <span>Floor Traffic Heatmap</span>
+          <input type="checkbox" id="toggle-heatmap" checked />
+        </label>
+        <label class="toggle-row">
+          <span>A* Pathfinding Lines</span>
+          <input type="checkbox" id="toggle-paths" checked />
+        </label>
+      </div>
+    </aside>
+
+    <aside class="hud-right">
+      <div class="hud-card">
+        <div class="hud-title"><span>AMR Fleet Inspector</span><span>Click in 3D</span></div>
+        <div class="grid-4" id="amr-selector" style="margin-bottom:8px;">
+          <button class="chip-btn active" data-amr="0">AMR-01</button>
+          <button class="chip-btn" data-amr="1">AMR-02</button>
+          <button class="chip-btn" data-amr="2">AMR-03</button>
+          <button class="chip-btn" data-amr="3">AMR-04</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:6px;">
+          <div class="stat-box"><span>Unit ID</span><strong id="insp-id">AMR-01</strong></div>
+          <div class="stat-box"><span>State</span><strong id="insp-state">IDLE</strong></div>
+          <div class="stat-box"><span>Battery</span><strong id="insp-bat">98.0%</strong></div>
+          <div class="stat-box"><span>Grid Pos</span><strong id="insp-pos">(7, 17)</strong></div>
+        </div>
+        <div class="stat-box"><span>Current Task</span><strong id="insp-task">Standby at Charging Pad</strong></div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Live WMS Event Log</span><span>REAL-TIME</span></div>
+        <div class="log-list" id="event-log"></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- VIEW 2: ANDON MONITOR -->
+  <section id="view-andon" class="view panel-page">
+    <div class="container">
+      <div class="cards-4">
+        <div class="hud-card">
+          <div class="hud-title">Overall OEE</div>
+          <div class="big-num" style="color:var(--emerald);" id="andon-oee">94.8%</div>
+          <div class="progress-bar"><div class="progress-fill" id="andon-oee-bar" style="width:94.8%"></div></div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-title">Availability</div>
+          <div class="big-num" id="andon-avail">98.5%</div>
+          <div class="brand-sub">Target ≥ 95.0% • Shift A Active</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-title">Performance Rate</div>
+          <div class="big-num" id="andon-perf">96.4%</div>
+          <div class="brand-sub">Takt Time: 12.0s / Cycle: 11.4s</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-title">Pick & RFID Quality</div>
+          <div class="big-num" style="color:var(--primary);" id="andon-qual">99.8%</div>
+          <div class="brand-sub">Zero Mis-pick Tolerance</div>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title">
+          <span>Shop-Floor Zone Tower Lights</span>
+          <div style="display:flex; gap:6px;">
+            <button class="chip-btn" onclick="triggerAndonAlert('OUTBOUND_DIVERTER', 'Carton jam at pneumatic pop-up diverter')">+ Sim Conveyor Jam</button>
+            <button class="chip-btn" onclick="triggerAndonAlert('INBOUND_RFID_GATE', 'Unregistered EPC tag read on Dock-01')">+ Sim RFID Mismatch</button>
+            <button class="chip-btn" onclick="triggerAndonAlert('G2P_STATION_01', 'Operator tote replenishment call')">+ Sim G2P Call</button>
+          </div>
+        </div>
+        <div class="zone-grid" id="andon-zones"></div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Active Andon Escalations</span><span id="andon-alert-count">0 Active</span></div>
+        <table>
+          <thead><tr><th>Alert ID</th><th>Zone</th><th>Issue Description</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="andon-alert-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: WMS ADMIN CONSOLE -->
+  <section id="view-admin" class="view panel-page">
+    <div class="container">
+      <div class="cards-2">
+        <div class="hud-card">
+          <div class="hud-title"><span>Inbound Receiving (ASN / Direct RFID)</span></div>
+          <div class="form-row">
+            <div class="field">
+              <label>SKU Velocity Class</label>
+              <select id="admin-inb-type">
+                <option value="FAST">FAST_MOVING (Near G2P Zone)</option>
+                <option value="SLOW">SLOW_MOVING (Deep Storage Zone)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Carton Qty</label>
+              <input type="number" id="admin-inb-qty" value="18" min="1" max="100" />
+            </div>
+            <button class="btn btn-emerald" style="width:auto; padding:8px 16px;" id="admin-inb-submit">Receive & Slot Pallet</button>
+          </div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-title"><span>Create Outbound Fulfillment Order</span></div>
+          <div class="form-row">
+            <div class="field">
+              <label>Target G2P Station</label>
+              <select id="admin-ord-station">
+                <option value="G2P-01">G2P-01 (North Picking Desk)</option>
+                <option value="G2P-02">G2P-02 (South Picking Desk)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Pick Units</label>
+              <input type="number" id="admin-ord-qty" value="3" min="1" max="20" />
+            </div>
+            <button class="btn btn-primary" style="width:auto; padding:8px 16px;" id="admin-ord-submit">Dispatch Order to AMR</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Chaotic Storage Pod Slotting & Inventory (18 Pods)</span></div>
+        <table>
+          <thead>
+            <tr><th>Pod Code</th><th>Grid Coord</th><th>Velocity Class</th><th>Current Stock</th><th>Pod Status</th><th>Quick Action</th></tr>
+          </thead>
+          <tbody id="admin-rack-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ==========================================
+    // 1. STATE & DUAL-MODE ADAPTER
+    // ==========================================
+    const GRID_SIZE = 24;
+    const CELL = 1.5;
+    let simSpeed = 1;
+    let selectedAmrIdx = 0;
+    let followAmr = false;
+    let completedOrders = 0;
+
+    const STATIONS = {
+      'G2P-01': { gx: 19, gz: 6, dropGx: 18, dropGz: 6 },
+      'G2P-02': { gx: 19, gz: 10, dropGx: 18, dropGz: 10 },
+    };
+
+    const racks = [];
+    const orderQueue = [];
+    const amrs = [
+      { id: 'AMR-01', gx: 7, gz: 17, homeGx: 7, homeGz: 17, x: 0, z: 0, state: 'IDLE', battery: 98.4, path: [], targetRack: null, targetStation: null, order: null, timer: 0, liftY: 0 },
+      { id: 'AMR-02', gx: 9, gz: 17, homeGx: 9, homeGz: 17, x: 0, z: 0, state: 'IDLE', battery: 96.8, path: [], targetRack: null, targetStation: null, order: null, timer: 0, liftY: 0 },
+      { id: 'AMR-03', gx: 11, gz: 17, homeGx: 11, homeGz: 17, x: 0, z: 0, state: 'IDLE', battery: 95.2, path: [], targetRack: null, targetStation: null, order: null, timer: 0, liftY: 0 },
+      { id: 'AMR-04', gx: 13, gz: 17, homeGx: 13, homeGz: 17, x: 0, z: 0, state: 'IDLE', battery: 99.1, path: [], targetRack: null, targetStation: null, order: null, timer: 0, liftY: 0 },
+    ];
+
+    const heatmapCounts = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
+    const andonZones = [
+      { id: 'INBOUND_DOCK', name: 'West Inbound & DWS', status: 'GREEN' },
+      { id: 'RFID_PORTAL', name: 'UHF RFID Portal Gate', status: 'GREEN' },
+      { id: 'CHAOTIC_GRID', name: 'AMR Storage Field', status: 'GREEN' },
+      { id: 'G2P_PICKING', name: 'G2P Pick-to-Light', status: 'GREEN' },
+      { id: 'STRETCH_WRAP', name: 'Rotary Stretch-Wrapper', status: 'GREEN' },
+      { id: 'OUTBOUND_DOCK', name: 'East Outbound Dispatch', status: 'GREEN' },
+    ];
+    let andonAlerts = [];
+
+    function gridToWorld(gx, gz) {
+      return {
+        x: (gx - (GRID_SIZE - 1) / 2) * CELL,
+        z: (gz - (GRID_SIZE - 1) / 2) * CELL,
+      };
+    }
+
+    function addLog(tag, msg) {
+      const el = document.getElementById('event-log');
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      item.innerHTML = `<span class="log-tag">${tag}</span><strong>${time}</strong> — ${msg}`;
+      el.prepend(item);
+      if (el.children.length > 25) el.removeChild(el.lastChild);
+    }
+
+    // Optional WebSocket connection to Docker backend
+    try {
+      const ws = new WebSocket('ws://localhost:3000');
+      ws.onopen = () => {
+        const badge = document.getElementById('mode-badge');
+        badge.textContent = '● DOCKER FULLSTACK WS';
+        badge.style.background = '#eff6ff';
+        badge.style.color = '#1d4ed8';
+        addLog('SYSTEM', 'Connected to Docker wms-api & Redis Pub/Sub');
+      };
+    } catch (_) {}
+
+    // ==========================================
+    // 2. THREE.JS SCENE SETUP (BRIGHT DAYLIGHT)
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe8eef5);
+    scene.fog = new THREE.Fog(0xe8eef5, 48, 95);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 26, 28);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.minDistance = 8;
+    controls.maxDistance = 60;
+
+    // Daylight Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.15);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    dirLight.position.set(18, 32, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 5;
+    dirLight.shadow.camera.far = 85;
+    const d = 24;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    // Epoxy Floor & Grid
+    const floorGeo = new THREE.PlaneGeometry(GRID_SIZE * CELL + 4, GRID_SIZE * CELL + 4);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75, metalness: 0.05 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const gridHelper = new THREE.GridHelper(GRID_SIZE * CELL, GRID_SIZE, 0x94a3b8, 0xdbeafe);
+    gridHelper.position.y = 0.004;
+    scene.add(gridHelper);
+
+    // Floor Zone Labels
+    function addFloorLabel(text, x, z, w, h, bg = 'rgba(2,132,199,0.1)', fg = '#0369a1') {
+      const cvs = document.createElement('canvas');
+      cvs.width = 512; cvs.height = 128;
+      const ctx = cvs.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = fg;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(4, 4, 504, 120);
+      ctx.fillStyle = fg;
+      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 256, 66);
+      const tex = new THREE.CanvasTexture(cvs);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.008, z);
+      scene.add(mesh);
+    }
+
+    addFloorLabel('WEST INBOUND DOCK & RFID GATE', -12.5, -13.5, 11, 2.4, 'rgba(5,150,105,0.1)', '#047857');
+    addFloorLabel('CHAOTIC STORAGE POD FIELD', -1.5, -13.5, 11, 2.4, 'rgba(2,132,199,0.1)', '#0369a1');
+    addFloorLabel('G2P PICKING & OUTBOUND DISPATCH', 11.5, -13.5, 11, 2.4, 'rgba(79,70,229,0.1)', '#4338ca');
+    addFloorLabel('AMR CHARGING BAY', -2.2, 12.2, 8.5, 1.9, 'rgba(217,119,6,0.12)', '#b45309');
+
+    // Heatmap Overlay Tiles
+    const heatmapMeshes = [];
+    const heatGeo = new THREE.PlaneGeometry(CELL * 0.92, CELL * 0.92);
+    for (let gz = 0; gz < GRID_SIZE; gz++) {
+      heatmapMeshes[gz] = [];
+      for (let gx = 0; gx < GRID_SIZE; gx++) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, depthWrite: false });
+        const m = new THREE.Mesh(heatGeo, mat);
+        const pos = gridToWorld(gx, gz);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(pos.x, 0.012, pos.z);
+        scene.add(m);
+        heatmapMeshes[gz][gx] = m;
+      }
+    }
+
+    // ==========================================
+    // 3. INDUSTRIAL EQUIPMENT (1:1 REALISTIC)
+    // ==========================================
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.6 });
+    const matLightMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+    const matYellow = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
+    const matCarton = new THREE.MeshStandardMaterial({ color: 0xc29b61, roughness: 0.8 });
+    const matPallet = new THREE.MeshStandardMaterial({ color: 0x9a6b3b, roughness: 0.85 });
+
+    // Helper: Warehouse Worker (Helmet + High-Vis Safety Vest)
+    function createWorker(x, z, rotY = 0) {
+      const g = new THREE.Group();
+      const pants = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.78, 0.22), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      pants.position.y = 0.39;
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.26), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      vest.position.y = 1.08;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.08, 0.27), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5 }));
+      stripe.position.y = 1.05;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
+      head.position.y = 1.54;
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      helmet.position.y = 1.58;
+      g.add(pants, vest, stripe, head, helmet);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      g.position.set(x, 0, z);
+      g.rotation.y = rotY;
+      scene.add(g);
+      return g;
+    }
+
+    // Helper: EUR Pallet with Stacked Cartons & Shrink-Wrap
+    function createPalletStack(x, z, layers = 2, wrapped = true) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 0.9), matPallet);
+      base.position.y = 0.07;
+      g.add(base);
+      for (let l = 0; l < layers; l++) {
+        for (let bx of [-0.28, 0.28]) {
+          for (let bz of [-0.2, 0.2]) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.36), matCarton);
+            box.position.set(bx, 0.32 + l * 0.38, bz);
+            g.add(box);
+          }
+        }
+      }
+      if (wrapped) {
+        const h = layers * 0.38 + 0.04;
+        const wrap = new THREE.Mesh(
+          new THREE.BoxGeometry(1.16, h, 0.86),
+          new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, roughness: 0.15 })
+        );
+        wrap.position.y = 0.14 + h / 2;
+        g.add(wrap);
+      }
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      g.position.set(x, 0, z);
+      scene.add(g);
+      return g;
+    }
+
+    // Helper: Container Delivery Truck
+    function createTruck(x, z, facingEast = true, trailerColor = 0xf8fafc) {
+      const g = new THREE.Group();
+      const trailer = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.7, 2.3), new THREE.MeshStandardMaterial({ color: trailerColor, roughness: 0.4 }));
+      trailer.position.set(0, 1.95, 0);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.1, 2.15), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 }));
+      cab.position.set(facingEast ? 3.75 : -3.75, 1.65, 0);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 1.9), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      glass.position.set(facingEast ? 4.58 : -4.58, 2.05, 0);
+      g.add(trailer, cab, glass);
+
+      const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 16);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      for (const wx of [-2.0, -1.0, 3.6]) {
+        for (const wz of [-1.05, 1.05]) {
+          const w = new THREE.Mesh(wheelGeo, wheelMat);
+          w.rotation.x = Math.PI / 2;
+          w.position.set(facingEast ? wx : -wx, 0.45, wz);
+          g.add(w);
+        }
+      }
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      g.position.set(x, 0, z);
+      scene.add(g);
+    }
+
+    // --- WEST INBOUND DOCK, CONVEYOR, DWS & UHF RFID GATE ---
+    const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 36), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+    westWall.position.set(-18.2, 2.25, 0);
+    scene.add(westWall);
+
+    // Dock Door & Leveler (z = -6)
+    const dockDoor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.1, 2.8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+    dockDoor.position.set(-18.18, 1.55, -6);
+    scene.add(dockDoor);
+
+    const dockLeveler = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 2.1), matLightMetal);
+    dockLeveler.position.set(-17.1, 0.65, -6);
+    scene.add(dockLeveler);
+
+    createTruck(-21.3, -6, false, 0xf1f5f9);
+
+    // Motorized Roller Conveyor (Zero Z-Fighting layered elevations)
+    function buildConveyor(startX, endX, zPos) {
+      const len = Math.abs(endX - startX);
+      const midX = (startX + endX) / 2;
+      const g = new THREE.Group();
+
+      // Side frame rails
+      for (const side of [-0.46, 0.46]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.08), matSteel);
+        rail.position.set(midX, 0.72, zPos + side);
+        const guide = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.04), matYellow);
+        guide.position.set(midX, 0.82, zPos + side);
+        g.add(rail, guide);
+      }
+      // Belt bed (y = 0.69)
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(len, 0.04, 0.82), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      belt.position.set(midX, 0.69, zPos);
+      g.add(belt);
+
+      // Rollers (y = 0.745 - strictly above belt)
+      const rollerGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.82, 10);
+      for (let rx = Math.min(startX, endX) + 0.2; rx <= Math.max(startX, endX) - 0.2; rx += 0.28) {
+        const r = new THREE.Mesh(rollerGeo, matLightMetal);
+        r.rotation.x = Math.PI / 2;
+        r.position.set(rx, 0.745, zPos);
+        g.add(r);
+      }
+      // Support legs
+      for (let lx = Math.min(startX, endX) + 0.4; lx <= Math.max(startX, endX) - 0.3; lx += 1.6) {
+        for (const side of [-0.42, 0.42]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), matSteel);
+          leg.position.set(lx, 0.34, zPos + side);
+          g.add(leg);
+        }
+      }
+      scene.add(g);
+    }
+
+    // Inbound conveyor starts after dock leveler (-16.0 to -9.0)
+    buildConveyor(-16.0, -9.0, -6);
+
+    // DWS Tunnel (Dimensioning, Weighing, Scanning)
+    const dwsGroup = new THREE.Group();
+    const dwsLeft = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 0.14), matSteel);
+    dwsLeft.position.set(-14.2, 1.45, -6.58);
+    const dwsRight = dwsLeft.clone();
+    dwsRight.position.z = -5.42;
+    const dwsTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 1.3), matSteel);
+    dwsTop.position.set(-14.2, 2.25, -6);
+    const dwsLaser = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 1.2),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+    );
+    dwsLaser.rotation.y = Math.PI / 2;
+    dwsLaser.position.set(-14.2, 1.5, -6);
+    dwsGroup.add(dwsLeft, dwsRight, dwsTop, dwsLaser);
+    scene.add(dwsGroup);
+
+    // 4-Antenna UHF RFID Gate
+    const rfidLamps = [];
+    for (const pz of [-6.68, -5.32]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.45, 0.22), matSteel);
+      post.position.set(-11.0, 1.225, pz);
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 2.1, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+      );
+      strip.position.set(-10.86, 1.25, pz);
+      rfidLamps.push(strip);
+      scene.add(post, strip);
+    }
+    const rfidArch = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 1.6), matSteel);
+    rfidArch.position.set(-11.0, 2.45, -6);
+    scene.add(rfidArch);
+
+    // PLC Control Cabinet & 3-Color Andon Tower at Inbound
+    const plcCab = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.5), matLightMetal);
+    plcCab.position.set(-11.0, 0.7, -4.1);
+    const towerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6), matSteel);
+    towerPole.position.set(-11.0, 1.7, -4.1);
+    const towerGreen = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.06, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 0.9 })
+    );
+    towerGreen.position.set(-11.0, 2.02, -4.1);
+    scene.add(plcCab, towerPole, towerGreen);
+
+    // Inbound Staging Pallets & Worker
+    createPalletStack(-13.8, -2.5, 2, true);
+    createPalletStack(-11.8, -2.5, 2, true);
+    createWorker(-10.1, -3.2, -Math.PI / 4);
+
+    // Moving Inbound Carton
+    const inboundCarton = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.5), matCarton);
+    inboundCarton.position.set(-15.6, 0.99, -6);
+    inboundCarton.visible = false;
+    scene.add(inboundCarton);
+    let inboundAnimProgress = -1;
+
+    // --- EAST G2P STATIONS, OUTBOUND CONVEYOR, ROTARY STRETCH-WRAPPER & TRUCK ---
+    const g2pLights = {};
+    Object.entries(STATIONS).forEach(([id, st], idx) => {
+      const w = gridToWorld(st.gx, st.gz);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 2.2), matLightMetal);
+      desk.position.set(w.x, 0.45, w.z);
+      const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.65), matSteel);
+      monitor.position.set(w.x - 0.15, 1.15, w.z - 0.45);
+      const ptlBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.14, 1.8),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0284c7, emissiveIntensity: 0.3 })
+      );
+      ptlBar.position.set(w.x - 0.45, 0.96, w.z);
+      g2pLights[id] = ptlBar;
+      scene.add(desk, monitor, ptlBar);
+      createWorker(w.x + 0.85, w.z, -Math.PI / 2);
+    });
+
+    // Outbound Conveyor + Rotary Stretch-Wrapper + East Dock Truck
+    buildConveyor(11.5, 15.6, -2.5);
+    const wrapBase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.14, 24), matSteel);
+    wrapBase.position.set(16.6, 0.07, -2.5);
+    const wrapMast = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.6, 0.22), matYellow);
+    wrapMast.position.set(16.6, 1.3, -3.65);
+    const wrapCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.32), matSteel);
+    wrapCarriage.position.set(16.6, 1.2, -3.45);
+    const wrappedPallet = createPalletStack(16.6, -2.5, 2, true);
+    scene.add(wrapBase, wrapMast, wrapCarriage);
+    createWorker(15.2, -0.8, Math.PI);
+
+    // East Wall & Outbound Delivery Truck
+    const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 36), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+    eastWall.position.set(18.2, 2.25, 0);
+    const outDoor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.1, 2.8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+    outDoor.position.set(18.18, 1.55, -2.5);
+    scene.add(eastWall, outDoor);
+    createTruck(21.3, -2.5, true, 0xffffff);
+
+    const outboundCarton = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.48), matCarton);
+    outboundCarton.position.set(11.6, 0.98, -2.5);
+    outboundCarton.visible = false;
+    scene.add(outboundCarton);
+    let outboundAnimProgress = -1;
+
+    // ==========================================
+    // 4. CHAOTIC STORAGE PODS (18 RACKS)
+    // ==========================================
+    const rackCols = [6, 8, 10, 12, 14, 16];
+    const rackRows = [4, 7, 10];
+    let rackIdx = 1;
+
+    for (const gz of rackRows) {
+      for (const gx of rackCols) {
+        const code = `RACK-${String(rackIdx).padStart(2, '0')}`;
+        const turnover = gx >= 12 ? 'FAST' : 'SLOW';
+        const stock = 18 + ((rackIdx * 7) % 24);
+        const w = gridToWorld(gx, gz);
+
+        const group = new THREE.Group();
+        // 4 corner posts
+        for (const px of [-0.52, 0.52]) {
+          for (const pz of [-0.52, 0.52]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.95, 0.07), matSteel);
+            post.position.set(px, 1.15, pz);
+            group.add(post);
+          }
+        }
+        // 4 shelves + yellow retention straps + SKU totes
+        const toteMat = new THREE.MeshStandardMaterial({ color: turnover === 'FAST' ? 0x0284c7 : 0x4f46e5, roughness: 0.4 });
+        for (let s = 0; s < 4; s++) {
+          const sy = 0.32 + s * 0.52;
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.1), matSteel);
+          shelf.position.y = sy;
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.03, 1.12), matYellow);
+          strap.position.y = sy + 0.18;
+          group.add(shelf, strap);
+
+          if (s < 3) {
+            for (const bx of [-0.25, 0.25]) {
+              const tote = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.85), toteMat);
+              tote.position.set(bx, sy + 0.19, 0);
+              group.add(tote);
+            }
+          }
+        }
+        group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        group.position.set(w.x, 0, w.z);
+        scene.add(group);
+
+        racks.push({ code, homeGx: gx, homeGz: gz, gx, gz, turnover, stock, status: 'AT_HOME', mesh: group });
+        rackIdx++;
+      }
+    }
+
+    // ==========================================
+    // 5. AMR ROBOTS (LIDAR + LIFTING TURNTABLE)
+    // ==========================================
+    const amrMeshes = [];
+    const lidarDomes = [];
+    const pathLines = [];
+    const raycastTargets = [];
+
+    amrs.forEach((amr, i) => {
+      const w = gridToWorld(amr.gx, amr.gz);
+      amr.x = w.x; amr.z = w.z;
+
+      // Charging pad on floor
+      const pad = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.MeshBasicMaterial({ color: 0xfef3c7, side: THREE.DoubleSide })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(w.x, 0.009, w.z);
+      scene.add(pad);
+
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.22, 0.95),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 })
+      );
+      body.position.y = 0.15;
+      body.userData.amrIndex = i;
+      raycastTargets.push(body);
+
+      const topDeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38, 0.38, 0.05, 20),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      topDeck.position.y = 0.28;
+
+      const lidar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.09, 0.09, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      lidar.position.set(0, 0.31, 0.36);
+      lidarDomes.push(lidar);
+
+      const selRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.62, 0.72, 32),
+        new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide })
+      );
+      selRing.rotation.x = -Math.PI / 2;
+      selRing.position.y = 0.02;
+      selRing.visible = i === 0;
+      g.userData.selRing = selRing;
+
+      g.add(body, topDeck, lidar, selRing);
+      g.position.set(amr.x, 0, amr.z);
+      scene.add(g);
+      amrMeshes.push(g);
+
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x0284c7 });
+      const line = new THREE.Line(new THREE.BufferGeometry(), lineMat);
+      scene.add(line);
+      pathLines.push(line);
+    });
+
+    // Click AMR in 3D to inspect
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(raycastTargets);
+      if (hits.length > 0) {
+        selectAmr(hits[0].object.userData.amrIndex);
+      }
+    });
+
+    function selectAmr(idx) {
+      selectedAmrIdx = idx;
+      amrMeshes.forEach((m, i) => (m.userData.selRing.visible = i === idx));
+      document.querySelectorAll('#amr-selector .chip-btn').forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+      });
+    }
+
+    // ==========================================
+    // 6. A* PATHFINDING & WMS SIMULATION ENGINE
+    // ==========================================
+    function findPathAStar(startGx, startGz, goalGx, goalGz, carryingRack) {
+      const blocked = new Set();
+      if (carryingRack) {
+        racks.forEach((r) => {
+          if (r.status === 'AT_HOME' && !(r.gx === goalGx && r.gz === goalGz)) {
+            blocked.add(`${r.gx},${r.gz}`);
+          }
+        });
+      }
+      // Block workstation desks
+      Object.values(STATIONS).forEach((s) => blocked.add(`${s.gx},${s.gz}`));
+
+      const open = [{ gx: startGx, gz: startGz, g: 0, f: Math.abs(goalGx - startGx) + Math.abs(goalGz - startGz), parent: null }];
+      const closed = new Set();
+
+      while (open.length > 0) {
+        open.sort((a, b) => a.f - b.f);
+        const cur = open.shift();
+        const key = `${cur.gx},${cur.gz}`;
+        if (cur.gx === goalGx && cur.gz === goalGz) {
+          const pts = [];
+          let n = cur;
+          while (n.parent) {
+            pts.unshift({ gx: n.gx, gz: n.gz });
+            n = n.parent;
+          }
+          return pts;
+        }
+        closed.add(key);
+
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cur.gx + dx;
+          const nz = cur.gz + dz;
+          const nKey = `${nx},${nz}`;
+          if (nx < 3 || nx > 20 || nz < 2 || nz > 19 || closed.has(nKey) || blocked.has(nKey)) continue;
+          const gScore = cur.g + 1;
+          const existing = open.find((o) => o.gx === nx && o.gz === nz);
+          if (!existing) {
+            open.push({ gx: nx, gz: nz, g: gScore, f: gScore + Math.abs(goalGx - nx) + Math.abs(goalGz - nz), parent: cur });
+          } else if (gScore < existing.g) {
+            existing.g = gScore;
+            existing.f = gScore + Math.abs(goalGx - nx) + Math.abs(goalGz - nz);
+            existing.parent = cur;
+          }
+        }
+      }
+      return [];
+    }
+
+    function triggerInbound(turnover = 'FAST', qty = 15) {
+      inboundAnimProgress = 0;
+      inboundCarton.visible = true;
+      rfidLamps.forEach((l) => {
+        l.material.color.setHex(0x10b981);
+        l.material.emissive.setHex(0x10b981);
+        l.material.emissiveIntensity = 1.6;
+      });
+      setTimeout(() => {
+        rfidLamps.forEach((l) => {
+          l.material.color.setHex(0x0284c7);
+          l.material.emissive.setHex(0x0284c7);
+          l.material.emissiveIntensity = 0.6;
+        });
+      }, 1500);
+
+      const candidates = racks.filter((r) => r.turnover === turnover).sort((a, b) => a.stock - b.stock);
+      const target = candidates[0] || racks[0];
+      target.stock += Number(qty);
+      addLog('RFID_INBOUND', `Pallet scanned at DWS+RFID Gate → Chaotic Slotted +${qty} units to ${target.code}`);
+      renderAdminTable();
+    }
+
+    function enqueueOrder(stationId = null, qty = 2) {
+      const available = racks.filter((r) => r.status === 'AT_HOME' && r.stock >= qty);
+      if (available.length === 0) {
+        addLog('STOCK_WARN', 'Low stock — triggering auto-replenishment inbound');
+        triggerInbound('FAST', 20);
+        return;
+      }
+      const rack = available[Math.floor(Math.random() * available.length)];
+      const stId = stationId || (Math.random() > 0.5 ? 'G2P-01' : 'G2P-02');
+      const ordCode = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
+      orderQueue.push({ orderCode: ordCode, rack, stationId: stId, qty });
+      addLog('ORDER_NEW', `${ordCode} queued (${qty} units from ${rack.code} → ${stId})`);
+    }
+
+    function updateSimulation(dt) {
+      if (simSpeed === 0) return;
+      const stepDt = dt * simSpeed;
+
+      // Inbound conveyor animation
+      if (inboundAnimProgress >= 0) {
+        inboundAnimProgress += stepDt * 0.45;
+        inboundCarton.position.x = -15.6 + inboundAnimProgress * 6.4;
+        if (inboundAnimProgress >= 1) {
+          inboundAnimProgress = -1;
+          inboundCarton.visible = false;
+        }
+      }
+
+      // Outbound conveyor & stretch-wrapper animation
+      if (outboundAnimProgress >= 0) {
+        outboundAnimProgress += stepDt * 0.5;
+        outboundCarton.position.x = 11.6 + outboundAnimProgress * 4.0;
+        wrappedPallet.rotation.y += stepDt * 3.5;
+        wrapCarriage.position.y = 0.7 + Math.abs(Math.sin(outboundAnimProgress * Math.PI)) * 1.1;
+        if (outboundAnimProgress >= 1) {
+          outboundAnimProgress = -1;
+          outboundCarton.visible = false;
+        }
+      }
+
+      // Assign queued orders to idle AMRs
+      for (const amr of amrs) {
+        if (amr.state === 'IDLE' && orderQueue.length > 0) {
+          const nextIdx = orderQueue.findIndex((o) => o.rack.status === 'AT_HOME');
+          if (nextIdx !== -1) {
+            const ord = orderQueue.splice(nextIdx, 1)[0];
+            ord.rack.status = 'RESERVED';
+            amr.order = ord;
+            amr.targetRack = ord.rack;
+            amr.targetStation = ord.stationId;
+            amr.path = findPathAStar(amr.gx, amr.gz, ord.rack.gx, ord.rack.gz, false);
+            amr.state = 'MOVING_TO_RACK';
+            addLog('AMR_DISPATCH', `${amr.id} dispatched to fetch ${ord.rack.code} (${ord.orderCode})`);
+          }
+        }
+      }
+
+      // Step each AMR
+      amrs.forEach((amr, i) => {
+        lidarDomes[i].rotation.y += stepDt * 8;
+        const mesh = amrMeshes[i];
+        const line = pathLines[i];
+
+        if (amr.state !== 'IDLE') {
+          amr.battery = Math.max(20, amr.battery - stepDt * 0.03);
+        }
+
+        if (amr.path.length > 0) {
+          const next = amr.path[0];
+          // Collision avoidance check
+          const occupied = amrs.some((other, oi) => oi !== i && other.gx === next.gx && other.gz === next.gz);
+          if (!occupied) {
+            const targetW = gridToWorld(next.gx, next.gz);
+            const dx = targetW.x - amr.x;
+            const dz = targetW.z - amr.z;
+            const dist = Math.hypot(dx, dz);
+            const moveSpeed = 3.8 * stepDt;
+
+            if (dist <= moveSpeed) {
+              amr.x = targetW.x;
+              amr.z = targetW.z;
+              amr.gx = next.gx;
+              amr.gz = next.gz;
+              amr.path.shift();
+              heatmapCounts[amr.gz][amr.gx] = Math.min(25, heatmapCounts[amr.gz][amr.gx] + 1);
+            } else {
+              amr.x += (dx / dist) * moveSpeed;
+              amr.z += (dz / dist) * moveSpeed;
+            }
+          }
+        } else {
+          // Arrived at waypoint — handle state transitions
+          if (amr.state === 'MOVING_TO_RACK') {
+            amr.state = 'LIFTING';
+            amr.timer = 0.6;
+            amr.targetRack.status = 'IN_TRANSIT';
+          } else if (amr.state === 'LIFTING') {
+            amr.timer -= stepDt;
+            amr.liftY = Math.min(0.22, (0.6 - amr.timer) * 0.4);
+            if (amr.timer <= 0) {
+              const st = STATIONS[amr.targetStation];
+              amr.path = findPathAStar(amr.gx, amr.gz, st.dropGx, st.dropGz, true);
+              amr.state = 'CARRYING_TO_STATION';
+            }
+          } else if (amr.state === 'CARRYING_TO_STATION') {
+            amr.state = 'PICKING';
+            amr.timer = 1.4;
+            const light = g2pLights[amr.targetStation];
+            if (light) {
+              light.material.color.setHex(0x10b981);
+              light.material.emissive.setHex(0x10b981);
+              light.material.emissiveIntensity = 1.8;
+            }
+          } else if (amr.state === 'PICKING') {
+            amr.timer -= stepDt;
+            if (amr.timer <= 0) {
+              const light = g2pLights[amr.targetStation];
+              if (light) {
+                light.material.color.setHex(0x0284c7);
+                light.material.emissive.setHex(0x0284c7);
+                light.material.emissiveIntensity = 0.3;
+              }
+              amr.targetRack.stock = Math.max(0, amr.targetRack.stock - amr.order.qty);
+              completedOrders++;
+              outboundAnimProgress = 0;
+              outboundCarton.visible = true;
+              addLog('PICK_COMPLETE', `${amr.order.orderCode} picked at ${amr.targetStation} → Outbound Stretch-Wrapper`);
+              amr.path = findPathAStar(amr.gx, amr.gz, amr.targetRack.homeGx, amr.targetRack.homeGz, true);
+              amr.state = 'RETURNING_RACK';
+              renderAdminTable();
+            }
+          } else if (amr.state === 'RETURNING_RACK') {
+            amr.liftY = 0;
+            amr.targetRack.gx = amr.targetRack.homeGx;
+            amr.targetRack.gz = amr.targetRack.homeGz;
+            amr.targetRack.status = 'AT_HOME';
+            const hw = gridToWorld(amr.targetRack.homeGx, amr.targetRack.homeGz);
+            amr.targetRack.mesh.position.set(hw.x, 0, hw.z);
+            amr.targetRack = null;
+            amr.order = null;
+            amr.path = findPathAStar(amr.gx, amr.gz, amr.homeGx, amr.homeGz, false);
+            amr.state = 'RETURNING_HOME';
+          } else if (amr.state === 'RETURNING_HOME') {
+            amr.state = 'IDLE';
+          }
+        }
+
+        mesh.position.set(amr.x, 0, amr.z);
+        if (amr.targetRack && (amr.state === 'LIFTING' || amr.state === 'CARRYING_TO_STATION' || amr.state === 'PICKING' || amr.state === 'RETURNING_RACK')) {
+          amr.targetRack.mesh.position.set(amr.x, amr.liftY, amr.z);
+        }
+
+        // Update path visualization
+        const showPaths = document.getElementById('toggle-paths').checked;
+        if (showPaths && amr.path.length > 0) {
+          const pts = [new THREE.Vector3(amr.x, 0.04, amr.z)];
+          amr.path.forEach((p) => {
+            const pw = gridToWorld(p.gx, p.gz);
+            pts.push(new THREE.Vector3(pw.x, 0.04, pw.z));
+          });
+          line.geometry.setFromPoints(pts);
+          line.visible = true;
+        } else {
+          line.visible = false;
+        }
+      });
+
+      // Update Heatmap
+      const showHeat = document.getElementById('toggle-heatmap').checked;
+      for (let gz = 0; gz < GRID_SIZE; gz++) {
+        for (let gx = 0; gx < GRID_SIZE; gx++) {
+          const val = heatmapCounts[gz][gx];
+          const hm = heatmapMeshes[gz][gx];
+          if (showHeat && val > 0) {
+            hm.material.opacity = Math.min(0.38, val * 0.018);
+            hm.material.color.setHex(val > 14 ? 0xf97316 : 0x0284c7);
+          } else {
+            hm.material.opacity = 0;
+          }
+        }
+      }
+    }
+
+    // ==========================================
+    // 7. HUD, ANDON & ADMIN UI SYNC
+    // ==========================================
+    function syncUi() {
+      document.getElementById('kpi-queue').textContent = orderQueue.length;
+      document.getElementById('kpi-completed').textContent = completedOrders;
+      const busy = amrs.filter((a) => a.state !== 'IDLE').length;
+      document.getElementById('kpi-util').textContent = `${Math.round((busy / amrs.length) * 100)}%`;
+
+      const totalStock = racks.reduce((acc, r) => acc + r.stock, 0);
+      document.getElementById('total-stock-badge').textContent = `Stock: ${totalStock}`;
+
+      const sel = amrs[selectedAmrIdx];
+      document.getElementById('insp-id').textContent = sel.id;
+      document.getElementById('insp-state').textContent = sel.state;
+      document.getElementById('insp-bat').textContent = `${sel.battery.toFixed(1)}%`;
+      document.getElementById('insp-pos').textContent = `(${sel.gx}, ${sel.gz})`;
+      document.getElementById('insp-task').textContent = sel.order
+        ? `${sel.order.orderCode} • ${sel.targetRack?.code} → ${sel.targetStation}`
+        : 'Standby at Charging Pad';
+
+      if (followAmr) {
+        controls.target.lerp(new THREE.Vector3(sel.x, 0.5, sel.z), 0.1);
+      }
+    }
+
+    function renderAndon() {
+      const zContainer = document.getElementById('andon-zones');
+      zContainer.innerHTML = andonZones
+        .map(
+          (z) => `
+        <div class="zone-card">
+          <div>
+            <div style="font-size:12px; font-weight:800;">${z.name}</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Status: <strong>${z.status}</strong></div>
+          </div>
+          <div class="tower-lights">
+            <div class="lamp red ${z.status === 'RED' ? 'on' : ''}"></div>
+            <div class="lamp amber ${z.status === 'AMBER' ? 'on' : ''}"></div>
+            <div class="lamp green ${z.status === 'GREEN' ? 'on' : ''}"></div>
+          </div>
+        </div>`
+        )
+        .join('');
+
+      document.getElementById('andon-alert-count').textContent = `${andonAlerts.length} Active`;
+      const tbody = document.getElementById('andon-alert-table');
+      if (andonAlerts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No active shop-floor escalations — all zones running nominal.</td></tr>`;
+      } else {
+        tbody.innerHTML = andonAlerts
+          .map(
+            (a) => `
+          <tr>
+            <td><strong>${a.id}</strong></td>
+            <td>${a.zone}</td>
+            <td>${a.message}</td>
+            <td><span class="badge badge-warn">ESCALATED</span></td>
+            <td><button class="chip-btn" onclick="resolveAndonAlert('${a.id}')">Acknowledge & Resolve</button></td>
+          </tr>`
+          )
+          .join('');
+      }
+    }
+
+    window.triggerAndonAlert = (zone, message) => {
+      const id = `ALT-${String(andonAlerts.length + 101)}`;
+      andonAlerts.unshift({ id, zone, message });
+      const z = andonZones.find((item) => item.id === zone);
+      if (z) z.status = 'AMBER';
+      document.getElementById('andon-avail').textContent = '96.2%';
+      document.getElementById('andon-oee').textContent = '92.4%';
+      document.getElementById('andon-oee-bar').style.width = '92.4%';
+      addLog('ANDON_ALERT', `[${zone}] ${message}`);
+      renderAndon();
+    };
+
+    window.resolveAndonAlert = (id) => {
+      const target = andonAlerts.find((a) => a.id === id);
+      andonAlerts = andonAlerts.filter((a) => a.id !== id);
+      if (target) {
+        const z = andonZones.find((item) => item.id === target.zone);
+        if (z) z.status = 'GREEN';
+      }
+      if (andonAlerts.length === 0) {
+        document.getElementById('andon-avail').textContent = '98.5%';
+        document.getElementById('andon-oee').textContent = '94.8%';
+        document.getElementById('andon-oee-bar').style.width = '94.8%';
+      }
+      addLog('ANDON_RESOLVED', `Escalation ${id} cleared by supervisor`);
+      renderAndon();
+    };
+
+    function renderAdminTable() {
+      const tbody = document.getElementById('admin-rack-table');
+      tbody.innerHTML = racks
+        .map(
+          (r) => `
+        <tr>
+          <td><strong>${r.code}</strong></td>
+          <td>(${r.homeGx}, ${r.homeGz})</td>
+          <td><span class="badge ${r.turnover === 'FAST' ? 'badge-fast' : 'badge-slow'}">${r.turnover}_MOVING</span></td>
+          <td><strong>${r.stock}</strong> units</td>
+          <td><span class="badge badge-ok">${r.status}</span></td>
+          <td>
+            <button class="chip-btn" onclick="adminRestock('${r.code}')">+10 Stock</button>
+            <button class="chip-btn" onclick="adminPickRack('${r.code}')">Pick Order</button>
+          </td>
+        </tr>`
+        )
+        .join('');
+    }
+
+    window.adminRestock = (code) => {
+      const r = racks.find((item) => item.code === code);
+      if (r) {
+        r.stock += 10;
+        addLog('ADMIN_STOCK', `Manual replenishment +10 units on ${code}`);
+        renderAdminTable();
+      }
+    };
+
+    window.adminPickRack = (code) => {
+      const r = racks.find((item) => item.code === code);
+      if (r && r.status === 'AT_HOME' && r.stock > 0) {
+        const ordCode = `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
+        orderQueue.push({ orderCode: ordCode, rack: r, stationId: 'G2P-01', qty: 2 });
+        addLog('ADMIN_ORDER', `${ordCode} dispatched specifically for ${code}`);
+      }
+    };
+
+    // ==========================================
+    // 8. EVENT LISTENERS & CAMERA PRESETS
+    // ==========================================
+    document.querySelectorAll('.nav-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.view).classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-inbound').addEventListener('click', () => triggerInbound('FAST', 15));
+    document.getElementById('btn-order').addEventListener('click', () => enqueueOrder());
+    document.getElementById('btn-burst').addEventListener('click', () => {
+      addLog('WAVE_BURST', 'Flash Sale Wave triggered — 15 orders injected into WMS queue');
+      for (let i = 0; i < 15; i++) enqueueOrder();
+    });
+
+    document.getElementById('admin-inb-submit').addEventListener('click', () => {
+      const type = document.getElementById('admin-inb-type').value;
+      const qty = Number(document.getElementById('admin-inb-qty').value || 10);
+      triggerInbound(type, qty);
+    });
+
+    document.getElementById('admin-ord-submit').addEventListener('click', () => {
+      const st = document.getElementById('admin-ord-station').value;
+      const qty = Number(document.getElementById('admin-ord-qty').value || 2);
+      enqueueOrder(st, qty);
+    });
+
+    document.querySelectorAll('[data-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        simSpeed = Number(btn.dataset.speed);
+        document.getElementById('speed-label').textContent = simSpeed === 0 ? 'Paused' : `${simSpeed}x`;
+        document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('#amr-selector .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => selectAmr(Number(btn.dataset.amr)));
+    });
+
+    const camPresets = {
+      iso: { pos: [0, 26, 28], target: [0, 0, 0] },
+      top: { pos: [0, 42, 0.1], target: [0, 0, 0] },
+      inbound: { pos: [-7, 9, 3], target: [-14, 1, -5] },
+      outbound: { pos: [7, 9, 4], target: [15, 1, -1] },
+    };
+
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        followAmr = false;
+        const p = camPresets[btn.dataset.cam];
+        camera.position.set(...p.pos);
+        controls.target.set(...p.target);
+        document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-follow-amr').addEventListener('click', () => {
+      followAmr = !followAmr;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==========================================
+    // 9. BOOT & RENDER LOOP
+    // ==========================================
+    renderAndon();
+    renderAdminTable();
+    addLog('BOOT', 'NEXUS WMS 3D Digital Twin initialized (18 pods, 4 AMRs, DWS+RFID)');
+    enqueueOrder('G2P-01', 2);
+    enqueueOrder('G2P-02', 3);
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      updateSimulation(dt);
+      syncUi();
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate(lastTime);
+  </script>
+</body>
+</html>

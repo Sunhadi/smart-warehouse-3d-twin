@@ -1,0 +1,16 @@
+{
+  "name": "smart-warehouse-3d-ui",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "three": "^0.167.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.167.0",
+    "typescript": "^5.5.3",
+    "vite": "^5.3.4"
+  }
+}

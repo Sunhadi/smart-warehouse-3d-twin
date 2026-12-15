@@ -1,0 +1,77 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: wms-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  db:
+    image: mariadb:10.11
+    container_name: wms-mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: wmsrootpassword
+      MARIADB_DATABASE: smart_warehouse
+      MARIADB_USER: wmsuser
+      MARIADB_PASSWORD: wmspassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - wms_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  wms-api:
+    build: ./backend
+    container_name: wms-api
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_NAME: smart_warehouse
+      DB_USER: wmsuser
+      DB_PASSWORD: wmspassword
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  warehouse-ui:
+    build: ./frontend
+    container_name: warehouse-3d-ui
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:3000/api
+      VITE_WS_URL: ws://localhost:3000
+    depends_on:
+      - wms-api
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  wms_db_data:
